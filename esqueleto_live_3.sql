@@ -149,7 +149,7 @@ ORDER BY precio DESC;
 SELECT c.nombre AS categoria,
        COUNT(l.id_libro) AS numero_libro
 FROM libros l 
-JOIN categorias c ON l.categoria_id = c.id_categoria
+LEFT JOIN categorias c ON l.categoria_id = c.id_categoria
 GROUP BY c.nombre
 ORDER BY numero_libro DESC;
 -- numero de libros => diferentes titulos
@@ -222,7 +222,7 @@ SELECT au.id_autor,
 FROM libros l
 JOIN autores au ON l.autor_id = au.id_autor
 GROUP BY au.id_autor, au.nombre, au.apellido 
-HAVING precio_promedio > (SELECT AVG(precio) FROM libros)
+HAVING AVG(l.precio) > (SELECT AVG(precio) FROM libros)
 ORDER BY precio_promedio DESC
 ;
 --------------------------------------------------------------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ SELECT c.id_categoria,
        c.nombre,
 	   ROUND(AVG(l.precio),2) AS precio_medio_categoria
 FROM categorias c
-JOIN libros l ON l.categoria_id = c.id_categoria
+LEFT JOIN libros l ON l.categoria_id = c.id_categoria
 GROUP BY c.id_categoria, c.nombre
 ORDER BY c.nombre ASC
 ;
@@ -297,17 +297,27 @@ LIMIT 1
 
 -- 1. Listar los libros que tienen mas de 15 unidades en stock y 
 -- cuyo precio sea superior al promedio de precios de todos los libros.
-
-
-  
+SELECT id_libro, titulo, precio, stock
+FROM libros
+WHERE stock > 15 AND precio > (SELECT AVG(precio) FROM libros)
+;
   
 -- 2. Obtener una lista de libros con información detallada, incluyendo 
 -- el título del libro, el nombre completo del autor, el precio redondeado y una categorización basada en el rango de precios. 
 -- La categorización deberá ser clasificada como "Económico" para libros con un precio inferior a $20, 
 -- "Moderado" para libros con un precio entre $20 y $25, y "Costoso" para libros con un precio superior a $25. 
 -- La lista debe estar ordenada por título de libro.
-
-  
+SELECT l.titulo,
+	   CONCAT(au.nombre," ",au.apellido) AS nombre_completo,
+       ROUND(l.precio,2) AS precio,
+       CASE WHEN l.precio < 20 THEN 'Economico'
+       WHEN l.precio <= 25 THEN 'Moderado'
+       ELSE 'Costoso'
+       END AS categorizacion
+FROM libros l
+JOIN autores au ON l.autor_id = au.id_autor
+ORDER BY l.titulo ASC
+;
 -- 3. Obtener una lista de libros con información detallada, incluyendo 
 -- el título del libro, el nombre completo del autor, 
 -- una "breve_descripcion" cogiendo los primeros 100 caracteres de la descripcion y 
@@ -317,11 +327,30 @@ LIMIT 1
 --  "Moderada" para descripciones entre 60 y 70 caracteres, y 
 -- "Larga" para descripciones de más de 75 caracteres. 
 -- La lista debe estar ordenada por la longitud total de la descripción en orden descendente.
-
+SELECT l.titulo,
+	   CONCAT(au.nombre," ",au.apellido) AS nombre_completo,
+       SUBSTRING(l.descripcion, 1, 100) AS breve_descripcion,
+       LENGTH(l.descripcion) AS longitud_descripcion,
+       CASE
+			WHEN LENGTH(l.descripcion) < 60 THEN 'Corta'
+            WHEN LENGTH(l.descripcion) <= 70 THEN 'Moderada'
+            ELSE 'Larga'  -- de 71 a 75 lo considero larga
+		END AS clasificacion_descripcion
+FROM libros l
+JOIN autores au ON l.autor_id = au.id_autor
+ORDER BY longitud_descripcion DESC
+;
 -- 4. Obtener el nombre completo de los autores y el número total de libros 
 -- que han escrito en la categoría de 'Realismo mágico'
-
-
+SELECT CONCAT(au.nombre," ",au.apellido) AS nombre_completo,
+       COUNT(l.id_libro) AS total_libros
+FROM libros l
+JOIN autores au ON l.autor_id = au.id_autor
+JOIN categorias c ON l.categoria_id = c.id_categoria
+WHERE c.nombre = 'Realismo mágico'
+GROUP BY au.id_autor, au.nombre, au.apellido
+ORDER BY total_libros desc
+;
 -- 5. Obtener una lista de autores con información detallada, incluyendo 
 -- el nombre completo del autor y 
 -- el número total de libros escritos en cada categoría (crear una columna para cada categoria)
@@ -330,3 +359,25 @@ LIMIT 1
 -- "Versátil" para autores que han escrito en dos categorías, y 
 -- "Polifacético" para autores que han escrito en tres o más categorías. 
 -- La lista debe estar ordenada por el nombre completo del autor.
+SELECT CONCAT(au.nombre," ",au.apellido) AS nombre_completo,
+	   SUM(CASE WHEN l.categoria_id = 1 THEN 1 ELSE 0 END) AS 'Realismo mágico',
+       SUM(CASE WHEN l.categoria_id = 2 THEN 1 ELSE 0 END) AS 'Narrativa',
+       SUM(CASE WHEN l.categoria_id = 3 THEN 1 ELSE 0 END) AS 'Novela',
+       SUM(CASE WHEN l.categoria_id = 4 THEN 1 ELSE 0 END) AS 'Ficción',
+       SUM(CASE WHEN l.categoria_id = 5 THEN 1 ELSE 0 END) AS 'Biografía',
+       SUM(CASE WHEN l.categoria_id = 6 THEN 1 ELSE 0 END) AS 'Histórico',
+       SUM(CASE WHEN l.categoria_id = 7 THEN 1 ELSE 0 END) AS 'Ensayo',
+       SUM(CASE WHEN l.categoria_id = 8 THEN 1 ELSE 0 END) AS 'Poesía',
+       SUM(CASE WHEN l.categoria_id = 9 THEN 1 ELSE 0 END) AS 'Ciencia Ficción',
+       SUM(CASE WHEN l.categoria_id = 10 THEN 1 ELSE 0 END) AS 'Aventura',
+       SUM(CASE WHEN l.categoria_id = 11 THEN 1 ELSE 0 END) AS 'Filosofía',
+	   CASE 
+           WHEN COUNT(DISTINCT l.categoria_id) = 1 THEN 'Especializado'
+           WHEN COUNT(DISTINCT l.categoria_id) = 2 THEN 'Versátil'
+           ELSE 'Polifacético'
+       END AS clasificacion
+FROM autores au
+JOIN libros l ON l.autor_id = au.id_autor -- Uso JOIN: los autores sin libros no encajan en ninguna de las tres clasificaciones
+GROUP BY au.id_autor, au.nombre, au.apellido
+ORDER BY nombre_completo ASC
+;
